@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=400, initial-scale=1.0, user-scalable=no">
+<title>3DS Code Editor</title>
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+body {
+  background-color: #111;
+  color: #eee;
+  font-family: monospace;
+  width: 400px;
+  overflow-x: hidden;
+}
+/* 上画面エリア: 幅400px x 高さ220px */
+#top-screen {
+  width: 400px;
+  height: 220px;
+  background-color: #1e1e1e;
+  border-bottom: 2px solid #444;
+  position: relative;
+  overflow: hidden;
+}
+/* モード切替トップバー (24px) */
+#top-bar {
+  width: 400px;
+  height: 24px;
+  background-color: #2d2d2d;
+  border-bottom: 1px solid #555;
+  display: table;
+}
+.top-btn {
+  display: table-cell;
+  width: 50%;
+  height: 24px;
+  line-height: 24px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: bold;
+  color: #aaa;
+  background-color: #222;
+  cursor: pointer;
+}
+.top-btn.active {
+  background-color: #0066cc;
+  color: #fff;
+}
+/* 上画面コード表示 (196px) */
+#top-code-view {
+  width: 400px;
+  height: 196px;
+  overflow: auto;
+  padding: 4px;
+  font-size: 12px;
+  line-height: 15px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: #d4d4d4;
+  background-color: #1e1e1e;
+}
+/* 上画面プレビューiframe (196px) */
+#preview-frame {
+  width: 400px;
+  height: 196px;
+  border: none;
+  background-color: #000;
+  display: none;
+}
+/* 下画面エリア: 幅320px x 高さ240px */
+#bottom-screen-wrap {
+  width: 400px;
+  background-color: #000;
+  text-align: center;
+}
+#bottom-screen {
+  width: 320px;
+  height: 240px;
+  margin: 0 auto;
+  background-color: #252526;
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+}
+/* カーソル表示 */
+.cur {
+  background-color: #ff9900;
+  color: #000;
+  font-weight: bold;
+}
+.ch {
+  display: inline;
+}
+/* 書くモード時の下画面レイアウト */
+#write-ui {
+  width: 320px;
+  height: 240px;
+}
+#slot-bar {
+  width: 320px;
+  height: 24px;
+  background-color: #1a1a1a;
+  border-bottom: 1px solid #444;
+}
+.slot-btn {
+  float: left;
+  height: 23px;
+  line-height: 23px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: bold;
+  border-right: 1px solid #444;
+  background-color: #333;
+  color: #ccc;
+}
+.slot-btn.active {
+  background-color: #28a745;
+  color: #fff;
+}
+#btn-slot0 { width: 64px; }
+#btn-slot1 { width: 64px; }
+#btn-slot2 { width: 64px; }
+#btn-reset { width: 64px; background-color: #882222; color: #fff; }
+#status-msg {
+  float: left;
+  width: 64px;
+  height: 23px;
+  line-height: 23px;
+  font-size: 10px;
+  text-align: center;
+  color: #8f8;
+  overflow: hidden;
+}
+/* ソフトウェアキーボード (高さ216px) */
+#keyboard {
+  width: 320px;
+  height: 216px;
+  background-color: #2b2b2b;
+  padding: 2px;
+}
+.kb-row {
+  width: 316px;
+  height: 41px;
+  margin-bottom: 2px;
+}
+.key {
+  float: left;
+  height: 39px;
+  line-height: 39px;
+  text-align: center;
+  background-color: #444;
+  color: #fff;
+  font-size: 13px;
+  font-weight: bold;
+  border: 1px solid #666;
+  border-radius: 3px;
+  margin-right: 2px;
+}
+.key:active {
+  background-color: #007acc;
+}
+.key-fn {
+  background-color: #334455;
+  font-size: 11px;
+}
+.key-fn.on {
+  background-color: #d97706;
+  color: #fff;
+}
+.key-exec {
+  background-color: #0066cc;
+  font-size: 11px;
+}
+.key-del {
+  background-color: #663333;
+  font-size: 11px;
+}
+
+/* プレビューモード時の下画面レイアウト (320x240) */
+#preview-ui {
+  width: 320px;
+  height: 240px;
+  display: none;
+  background-color: #1c1c1e;
+}
+/* 上段: 縮小版コード表示エリア (高さ74px) */
+#mini-code-view {
+  width: 320px;
+  height: 74px;
+  overflow: auto;
+  padding: 2px 4px;
+  font-size: 10px;
+  line-height: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background-color: #141414;
+  color: #ccc;
+  border-bottom: 1px solid #444;
+}
+/* 中段: L/Rボタン & エディタ操作バー (高さ28px) */
+#lr-bar {
+  width: 320px;
+  height: 28px;
+  background-color: #2a2a2d;
+  border-bottom: 1px solid #444;
+  padding: 2px;
+}
+.lr-btn {
+  float: left;
+  width: 68px;
+  height: 23px;
+  line-height: 23px;
+  text-align: center;
+  background-color: #555;
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  border: 1px solid #888;
+  border-radius: 4px;
+}
+.lr-btn:active {
+  background-color: #ff9900;
+  color: #000;
+}
+.mid-nav-btn {
+  float: left;
+  width: 86px;
+  height: 23px;
+  line-height: 23px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: bold;
+  color: #fff;
+  border-radius: 3px;
+  margin-left: 4px;
+}
+/* 下段: ゲームパッド (仮想十字ボタン + ABXYボタン) (高さ138px) */
+#gamepad-area {
+  width: 320px;
+  height: 138px;
+  position: relative;
+  background-color: #222225;
+}
+#dpad-box {
+  position: absolute;
+  left: 10px;
+  top: 9px;
+  width: 120px;
+  height: 120px;
+}
+.dpad-btn {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  text-align: center;
+  background-color: #3a3a3f;
+  color: #fff;
+  font-size: 16px;
+  font-weight: bold;
+  border: 1px solid #666;
+  border-radius: 5px;
+}
+.dpad-btn:active {
+  background-color: #007acc;
+}
+#dp-up    { left: 40px; top: 0px; }
+#dp-left  { left: 0px;  top: 40px; }
+#dp-center{ left: 40px; top: 40px; background-color: #2d2d30; border: 1px solid #444; }
+#dp-right { left: 80px; top: 40px; }
+#dp-down  { left: 40px; top: 80px; }
+
+#abxy-box {
+  position: absolute;
+  right: 10px;
+  top: 9px;
+  width: 120px;
+  height: 120px;
+}
+.abxy-btn {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  line-height: 38px;
+  text-align: center;
+  color: #fff;
+  font-size: 14px;
+  font-weight: bold;
+  border: 1px solid #888;
+  border-radius: 19px;
+}
+.abxy-btn:active {
+  opacity: 0.7;
+}
+#btn-x { left: 41px; top: 0px;  background-color: #1e5aa8; }
+#btn-y { left: 0px;  top: 41px; background-color: #1f7a3e; }
+#btn-a { left: 82px; top: 41px; background-color: #b82525; }
+#btn-b { left: 41px; top: 82px; background-color: #b58900; }
+</style>
+</head>
+<body>
+
+<!-- 上画面 (400x220) -->
+<div id="top-screen">
+  <div id="top-bar">
+    <div id="mode-write-btn" class="top-btn active" onclick="setMode('write')">[書くモード]</div>
+    <div id="mode-preview-btn" class="top-btn" onclick="runCode()">[プレビューモード]</div>
+  </div>
+  <div id="top-code-view" onclick="handleCodeTap(event)"></div>
+  <iframe id="preview-frame"></iframe>
+</div>
+
+<!-- 下画面 (320x240) -->
+<div id="bottom-screen-wrap">
+  <div id="bottom-screen">
+    <!-- 書くモード用UI -->
+    <div id="write-ui">
+      <div id="slot-bar">
+        <div id="btn-slot0" class="slot-btn active" onclick="selectSlot(0)">Save1</div>
+        <div id="btn-slot1" class="slot-btn" onclick="selectSlot(1)">Save2</div>
+        <div id="btn-slot2" class="slot-btn" onclick="selectSlot(2)">Save3</div>
+        <div id="btn-reset" class="slot-btn" onclick="resetSlot()">リセット</div>
+        <div id="status-msg">OK</div>
+      </div>
+      <div id="keyboard"></div>
+    </div>
+
+    <!-- プレビューモード用UI (縮小コード + L/R + 仮想十字ボタン + ABXYボタン) -->
+    <div id="preview-ui">
+      <div id="mini-code-view" onclick="handleCodeTap(event)"></div>
+      <div id="lr-bar">
+        <div class="lr-btn" onclick="sendPadInput('L')">L</div>
+        <div class="mid-nav-btn" style="background:#0066cc;" onclick="setMode('write')">[書くモード]</div>
+        <div class="mid-nav-btn" style="background:#28a745;" onclick="runCode()">[再実行]</div>
+        <div class="lr-btn" style="float:right;" onclick="sendPadInput('R')">R</div>
+      </div>
+      <div id="gamepad-area">
+        <div id="dpad-box">
+          <div id="dp-up" class="dpad-btn" onclick="sendPadInput('UP')">↑</div>
+          <div id="dp-left" class="dpad-btn" onclick="sendPadInput('LEFT')">←</div>
+          <div id="dp-center" class="dpad-btn"></div>
+          <div id="dp-right" class="dpad-btn" onclick="sendPadInput('RIGHT')">→</div>
+          <div id="dp-down" class="dpad-btn" onclick="sendPadInput('DOWN')">↓</div>
+        </div>
+        <div id="abxy-box">
+          <div id="btn-x" class="abxy-btn" onclick="sendPadInput('X')">X</div>
+          <div id="btn-y" class="abxy-btn" onclick="sendPadInput('Y')">Y</div>
+          <div id="btn-a" class="abxy-btn" onclick="sendPadInput('A')">A</div>
+          <div id="btn-b" class="abxy-btn" onclick="sendPadInput('B')">B</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Save1用: 本格8x8 vs AI オセロゲーム（純粋DOM+ES5互換コード）
+var OTHELLO_CODE = '<!DOCTYPE html>\n' +
+'<html>\n' +
+'<head>\n' +
+'<meta charset="UTF-8">\n' +
+'<style>\n' +
+'body{margin:0;background:#112218;color:#fff;font-family:monospace;overflow:hidden;}\n' +
+'#wrap{width:400px;height:196px;position:relative;}\n' +
+'#board{position:absolute;left:12px;top:10px;width:176px;height:176px;background:#0a3d1f;border:2px solid #5c8;}\n' +
+'.cell{float:left;width:21px;height:21px;border-right:1px solid #1e6b3a;border-bottom:1px solid #1e6b3a;position:relative;background:#147a3d;}\n' +
+'.cell.sel{background:#d97706;}\n' +
+'.disc{width:15px;height:15px;border-radius:8px;margin:3px;}\n' +
+'.b{background:#111;border:1px solid #555;}\n' +
+'.w{background:#fff;border:1px solid #999;}\n' +
+'.hint{width:5px;height:5px;border-radius:3px;background:#ffeb3b;margin:8px;}\n' +
+'#info{position:absolute;left:202px;top:10px;width:190px;}\n' +
+'.title{font-size:15px;font-weight:bold;color:#6f9;margin-bottom:8px;}\n' +
+'.sc{font-size:13px;margin-bottom:4px;}\n' +
+'#msg{font-size:12px;color:#ff0;margin:8px 0;height:28px;font-weight:bold;}\n' +
+'.help{font-size:11px;color:#bbb;line-height:15px;}\n' +
+'</style>\n' +
+'</head>\n' +
+'<body>\n' +
+'<div id="wrap">\n' +
+'  <div id="board"></div>\n' +
+'  <div id="info">\n' +
+'    <div class="title">VS AI OTHELLO</div>\n' +
+'    <div id="sc-b" class="sc">BLACK(YOU): 2</div>\n' +
+'    <div id="sc-w" class="sc">WHITE(AI) : 2</div>\n' +
+'    <div id="msg">YOUR TURN (BLACK)</div>\n' +
+'    <div class="help">十字キー: カーソル移動<br>Aボタン/タップ: 石を置く<br>Rボタン: 最初からやり直し</div>\n' +
+'  </div>\n' +
+'</div>\n' +
+'<script>\n' +
+'var b = [], cx = 2, cy = 3, turn = 1, msg = "YOUR TURN (BLACK)";\n' +
+'var W = [\n' +
+'  [99,-8,8,6,6,8,-8,99],\n' +
+'  [-8,-24,-4,-3,-3,-4,-24,-8],\n' +
+'  [8,-4,7,4,4,7,-4,8],\n' +
+'  [6,-3,4,0,0,4,-3,6],\n' +
+'  [6,-3,4,0,0,4,-3,6],\n' +
+'  [8,-4,7,4,4,7,-4,8],\n' +
+'  [-8,-24,-4,-3,-3,-4,-24,-8],\n' +
+'  [99,-8,8,6,6,8,-8,99]\n' +
+'];\n' +
+'function init() {\n' +
+'  b = [];\n' +
+'  for (var y = 0; y < 8; y++) {\n' +
+'    b[y] = [];\n' +
+'    for (var x = 0; x < 8; x++) b[y][x] = 0;\n' +
+'  }\n' +
+'  b[3][3] = 2; b[3][4] = 1;\n' +
+'  b[4][3] = 1; b[4][4] = 2;\n' +
+'  turn = 1;\n' +
+'  msg = "YOUR TURN (BLACK)";\n' +
+'  draw();\n' +
+'}\n' +
+'function getFlips(x, y, p) {\n' +
+'  if (b[y][x] !== 0) return [];\n' +
+'  var res = [];\n' +
+'  var dirs = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];\n' +
+'  for (var d = 0; d < 8; d++) {\n' +
+'    var dx = dirs[d][0], dy = dirs[d][1];\n' +
+'    var nx = x + dx, ny = y + dy, tmp = [];\n' +
+'    while (nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && b[ny][nx] === 3 - p) {\n' +
+'      tmp.push([nx, ny]);\n' +
+'      nx += dx; ny += dy;\n' +
+'    }\n' +
+'    if (nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && b[ny][nx] === p) {\n' +
+'      res = res.concat(tmp);\n' +
+'    }\n' +
+'  }\n' +
+'  return res;\n' +
+'}\n' +
+'function hasMove(p) {\n' +
+'  for (var y = 0; y < 8; y++) {\n' +
+'    for (var x = 0; x < 8; x++) {\n' +
+'      if (getFlips(x, y, p).length > 0) return true;\n' +
+'    }\n' +
+'  }\n' +
+'  return false;\n' +
+'}\n' +
+'function putStone(x, y, p) {\n' +
+'  var f = getFlips(x, y, p);\n' +
+'  if (f.length === 0) return false;\n' +
+'  b[y][x] = p;\n' +
+'  for (var i = 0; i < f.length; i++) {\n' +
+'    b[f[i][1]][f[i][0]] = p;\n' +
+'  }\n' +
+'  return true;\n' +
+'}\n' +
+'function endGame() {\n' +
+'  turn = 0;\n' +
+'  var bc = 0, wc = 0;\n' +
+'  for (var y = 0; y < 8; y++) {\n' +
+'    for (var x = 0; x < 8; x++) {\n' +
+'      if (b[y][x] === 1) bc++;\n' +
+'      if (b[y][x] === 2) wc++;\n' +
+'    }\n' +
+'  }\n' +
+'  if (bc > wc) msg = "YOU WIN!! (" + bc + "-" + wc + ")";\n' +
+'  else if (wc > bc) msg = "AI WINS! (" + bc + "-" + wc + ")";\n' +
+'  else msg = "DRAW GAME! (" + bc + "-" + wc + ")";\n' +
+'  draw();\n' +
+'}\n' +
+'function aiTurn() {\n' +
+'  var best = -999, bx = -1, by = -1;\n' +
+'  for (var y = 0; y < 8; y++) {\n' +
+'    for (var x = 0; x < 8; x++) {\n' +
+'      var f = getFlips(x, y, 2);\n' +
+'      if (f.length > 0) {\n' +
+'        var score = W[y][x] + f.length * 2;\n' +
+'        if (score > best) { best = score; bx = x; by = y; }\n' +
+'      }\n' +
+'    }\n' +
+'  }\n' +
+'  if (bx >= 0) putStone(bx, by, 2);\n' +
+'  if (hasMove(1)) {\n' +
+'    turn = 1;\n' +
+'    msg = "YOUR TURN (BLACK)";\n' +
+'    draw();\n' +
+'  } else if (hasMove(2)) {\n' +
+'    msg = "YOU PASS! AI AGAIN";\n' +
+'    draw();\n' +
+'    setTimeout(aiTurn, 450);\n' +
+'  } else {\n' +
+'    endGame();\n' +
+'  }\n' +
+'}\n' +
+'function playAt(x, y) {\n' +
+'  if (turn !== 1) return;\n' +
+'  if (putStone(x, y, 1)) {\n' +
+'    if (hasMove(2)) {\n' +
+'      turn = 2;\n' +
+'      msg = "AI THINKING...";\n' +
+'      draw();\n' +
+'      setTimeout(aiTurn, 400);\n' +
+'    } else if (hasMove(1)) {\n' +
+'      msg = "AI PASS! YOUR TURN";\n' +
+'      draw();\n' +
+'    } else {\n' +
+'      endGame();\n' +
+'    }\n' +
+'  }\n' +
+'}\n' +
+'function draw() {\n' +
+'  var html = [], bc = 0, wc = 0;\n' +
+'  for (var y = 0; y < 8; y++) {\n' +
+'    for (var x = 0; x < 8; x++) {\n' +
+'      var cls = (x === cx && y === cy) ? "cell sel" : "cell";\n' +
+'      var inner = "";\n' +
+'      if (b[y][x] === 1) { bc++; inner = "<div class=\\"disc b\\"></div>"; }\n' +
+'      else if (b[y][x] === 2) { wc++; inner = "<div class=\\"disc w\\"></div>"; }\n' +
+'      else if (turn === 1 && getFlips(x, y, 1).length > 0) { inner = "<div class=\\"hint\\"></div>"; }\n' +
+'      html.push("<div class=\\"" + cls + "\\" onclick=\\"tap(" + x + "," + y + ")\\">" + inner + "</div>");\n' +
+'    }\n' +
+'  }\n' +
+'  document.getElementById("board").innerHTML = html.join("");\n' +
+'  document.getElementById("sc-b").innerHTML = "BLACK(YOU): " + bc;\n' +
+'  document.getElementById("sc-w").innerHTML = "WHITE(AI) : " + wc;\n' +
+'  document.getElementById("msg").innerHTML = msg;\n' +
+'}\n' +
+'function tap(x, y) {\n' +
+'  cx = x; cy = y;\n' +
+'  playAt(x, y);\n' +
+'  draw();\n' +
+'}\n' +
+'document.onkeydown = function(e) {\n' +
+'  e = e || window.event;\n' +
+'  var k = e.keyCode;\n' +
+'  if (k === 37) cx = (cx + 7) % 8;\n' +
+'  if (k === 39) cx = (cx + 1) % 8;\n' +
+'  if (k === 38) cy = (cy + 7) % 8;\n' +
+'  if (k === 40) cy = (cy + 1) % 8;\n' +
+'  if (k === 13 || k === 90) playAt(cx, cy);\n' +
+'  if (k === 82) init();\n' +
+'  draw();\n' +
+'};\n' +
+'init();\n' +
+'<\/script>\n' +
+'</body>\n' +
+'</html>';
+
+// Save2用: フラッピーバード風ミニゲーム（A/上キー/画面タップでジャンプ、Rでリスタート）
+var FLAPPY_CODE = '<!DOCTYPE html>\n' +
+'<html>\n' +
+'<head>\n' +
+'<meta charset="UTF-8">\n' +
+'<style>\n' +
+'body{margin:0;background:#1b2838;color:#fff;font-family:monospace;overflow:hidden;}\n' +
+'#sky{width:400px;height:196px;position:relative;background:#4ec0ca;overflow:hidden;}\n' +
+'#ground{position:absolute;left:0;top:172px;width:400px;height:24px;background:#ded895;border-top:3px solid #73bf2e;}\n' +
+'#bird{position:absolute;left:70px;top:80px;width:18px;height:18px;background:#ffeb3b;border:2px solid #b35900;border-radius:9px;}\n' +
+'.pipe{position:absolute;width:30px;background:#73bf2e;border:2px solid #2d5a10;}\n' +
+'#hud{position:absolute;left:8px;top:6px;font-size:13px;font-weight:bold;color:#fff;text-shadow:1px 1px 0 #000;z-index:10;}\n' +
+'#msg{position:absolute;left:80px;top:72px;width:240px;text-align:center;font-size:13px;font-weight:bold;color:#fff;background:rgba(0,0,0,0.65);padding:6px;border-radius:4px;z-index:10;display:none;}\n' +
+'</style>\n' +
+'</head>\n' +
+'<body>\n' +
+'<div id="sky" onclick="flap()">\n' +
+'  <div id="hud">SCORE: 0  |  A / TAP: JUMP  R: RESET</div>\n' +
+'  <div id="msg"></div>\n' +
+'  <div id="bird"></div>\n' +
+'  <div id="ground"></div>\n' +
+'</div>\n' +
+'<script>\n' +
+'var by = 80, vy = 0, px = 380, gapY = 65, score = 0, over = false;\n' +
+'var gapH = 56, pipeW = 30, groundY = 172;\n' +
+'function resetGame() {\n' +
+'  by = 80; vy = 0; px = 380; gapY = 55; score = 0; over = false;\n' +
+'  document.getElementById("msg").style.display = "none";\n' +
+'  render();\n' +
+'}\n' +
+'function flap() {\n' +
+'  if (over) { resetGame(); return; }\n' +
+'  vy = -5.2;\n' +
+'}\n' +
+'function tick() {\n' +
+'  if (over) return;\n' +
+'  vy += 0.36;\n' +
+'  by += vy;\n' +
+'  px -= 3.2;\n' +
+'  if (px < -pipeW) {\n' +
+'    px = 400;\n' +
+'    gapY = 22 + Math.floor(Math.random() * 82);\n' +
+'    score++;\n' +
+'  }\n' +
+'  // 天井・地面当たり判定\n' +
+'  if (by < 0) { by = 0; vy = 0; }\n' +
+'  if (by + 18 >= groundY) {\n' +
+'    by = groundY - 18;\n' +
+'    gameOver();\n' +
+'    return;\n' +
+'  }\n' +
+'  // 土管当たり判定 (鳥: x=70..88, y=by..by+18)\n' +
+'  if (70 + 18 > px && 70 < px + pipeW) {\n' +
+'    if (by < gapY || by + 18 > gapY + gapH) {\n' +
+'      gameOver();\n' +
+'      return;\n' +
+'    }\n' +
+'  }\n' +
+'  render();\n' +
+'}\n' +
+'function gameOver() {\n' +
+'  over = true;\n' +
+'  var m = document.getElementById("msg");\n' +
+'  m.innerHTML = "GAME OVER! SCORE: " + score + "<br>A / TAP / R で再挑戦";\n' +
+'  m.style.display = "block";\n' +
+'  render();\n' +
+'}\n' +
+'function render() {\n' +
+'  var sky = document.getElementById("sky");\n' +
+'  var old = sky.getElementsByClassName("pipe");\n' +
+'  while (old.length > 0) sky.removeChild(old[0]);\n' +
+'  // 上土管\n' +
+'  var pTop = document.createElement("div");\n' +
+'  pTop.className = "pipe";\n' +
+'  pTop.style.left = Math.floor(px) + "px";\n' +
+'  pTop.style.top = "0px";\n' +
+'  pTop.style.height = gapY + "px";\n' +
+'  sky.appendChild(pTop);\n' +
+'  // 下土管\n' +
+'  var botTop = gapY + gapH;\n' +
+'  var pBot = document.createElement("div");\n' +
+'  pBot.className = "pipe";\n' +
+'  pBot.style.left = Math.floor(px) + "px";\n' +
+'  pBot.style.top = botTop + "px";\n' +
+'  pBot.style.height = Math.max(0, groundY - botTop) + "px";\n' +
+'  sky.appendChild(pBot);\n' +
+'  // 鳥\n' +
+'  var bird = document.getElementById("bird");\n' +
+'  bird.style.top = Math.floor(by) + "px";\n' +
+'  // スコア\n' +
+'  document.getElementById("hud").innerHTML = "SCORE: " + score + "  |  A / TAP: JUMP  R: RESET";\n' +
+'}\n' +
+'document.onkeydown = function(e) {\n' +
+'  e = e || window.event;\n' +
+'  var k = e.keyCode;\n' +
+'  if (k === 38 || k === 90 || k === 13 || k === 32) flap();\n' +
+'  if (k === 82) resetGame();\n' +
+'};\n' +
+'resetGame();\n' +
+'setInterval(tick, 25);\n' +
+'<\/script>\n' +
+'</body>\n' +
+'</html>';
+
+// Save1: オセロ / Save2: フラッピー / Save3: 空
+var slots = [OTHELLO_CODE, FLAPPY_CODE, ''];
+var currentSlot = 0;
+var codeText = OTHELLO_CODE;
+var cursorPos = 0;
+var currentMode = 'write';
+
+// キーボード状態
+var kbInputMode = 'alpha';
+var isShift = false;
+var romajiBuffer = '';
+
+// ローマ字変換テーブル
+var ROMAJI_MAP = {
+  'a':'あ','i':'い','u':'う','e':'え','o':'お',
+  'ka':'か','ki':'き','ku':'く','ke':'け','ko':'こ',
+  'sa':'さ','si':'し','shi':'し','su':'す','se':'せ','so':'そ',
+  'ta':'た','ti':'ち','chi':'ち','tu':'つ','tsu':'つ','te':'て','to':'と',
+  'na':'な','ni':'に','nu':'ぬ','ne':'ね','no':'の',
+  'ha':'は','hi':'ひ','fu':'ふ','hu':'ふ','he':'へ','ho':'ほ',
+  'ma':'ま','mi':'み','mu':'む','me':'め','mo':'も',
+  'ya':'や','yu':'ゆ','yo':'よ',
+  'ra':'ら','ri':'り','ru':'る','re':'れ','ro':'ろ',
+  'wa':'わ','wo':'を','nn':'ん',
+  'ga':'が','gi':'ぎ','gu':'ぐ','ge':'げ','go':'ご',
+  'za':'ざ','ji':'じ','zi':'じ','zu':'ず','ze':'ぜ','zo':'ぞ',
+  'da':'だ','di':'ぢ','du':'づ','de':'で','do':'ど',
+  'ba':'ば','bi':'び','bu':'ぶ','be':'べ','bo':'ぼ',
+  'pa':'ぱ','pi':'ぴ','pu':'ぷ','pe':'ぺ','po':'ぽ',
+  'kya':'きゃ','kyu':'きゅ','kyo':'きょ',
+  'sha':'しゃ','shu':'しゅ','sho':'しょ',
+  'cha':'ちゃ','chu':'ちゅ','cho':'ちょ',
+  'nya':'にゃ','nyu':'にゅ','nyo':'にょ',
+  'hya':'ひゃ','hyu':'ひゅ','hyo':'ひょ',
+  'mya':'みゃ','myu':'みゅ','myo':'みょ',
+  'rya':'りゃ','ryu':'りゅ','ryo':'りょ',
+  'gya':'ぎゃ','gyu':'ぎゅ','gyo':'ぎょ',
+  'ja':'じゃ','ju':'じゅ','jo':'じょ',
+  'bya':'びゃ','byu':'びゅ','byo':'びょ',
+  'pya':'ぴゃ','pyu':'ぴゅ','pyo':'ぴょ',
+  '-':'ー'
+};
+
+// ストレージ保存（localStorage -> Cookie -> メモリフォールバック）
+function saveToStorage() {
+  slots[currentSlot] = codeText;
+  var saved = false;
+  try {
+    if (window.localStorage) {
+      window.localStorage.setItem('3ds_ed_v4_s0', slots[0]);
+      window.localStorage.setItem('3ds_ed_v4_s1', slots[1]);
+      window.localStorage.setItem('3ds_ed_v4_s2', slots[2]);
+      window.localStorage.setItem('3ds_ed_v4_cur', String(currentSlot));
+      saved = true;
+    }
+  } catch (e) {
+    saved = false;
+  }
+  if (!saved) {
+    try {
+      var enc = encodeURIComponent(slots[currentSlot]);
+      if (enc.length < 3500) {
+        document.cookie = '3ds_ed_v4_s' + currentSlot + '=' + enc + '; path=/; max-age=31536000';
+      }
+    } catch (e2) {}
+  }
+}
+
+function loadFromStorage() {
+  var loaded = false;
+  try {
+    if (window.localStorage) {
+      var s0 = window.localStorage.getItem('3ds_ed_v4_s0');
+      var s1 = window.localStorage.getItem('3ds_ed_v4_s1');
+      var s2 = window.localStorage.getItem('3ds_ed_v4_s2');
+      var cur = window.localStorage.getItem('3ds_ed_v4_cur');
+      if (s0 !== null) slots[0] = s0;
+      if (s1 !== null) slots[1] = s1;
+      if (s2 !== null) slots[2] = s2;
+      if (cur !== null) currentSlot = parseInt(cur, 10) || 0;
+      loaded = true;
+    }
+  } catch (e) {
+    loaded = false;
+  }
+  if (!loaded) {
+    try {
+      var cookies = document.cookie.split(';');
+      for (var i = 0; i < cookies.length; i++) {
+        var pair = cookies[i].replace(/^\s+/, '').split('=');
+        if (pair[0] === '3ds_ed_v4_s0' && pair[1]) slots[0] = decodeURIComponent(pair[1]);
+        if (pair[0] === '3ds_ed_v4_s1' && pair[1]) slots[1] = decodeURIComponent(pair[1]);
+        if (pair[0] === '3ds_ed_v4_s2' && pair[1]) slots[2] = decodeURIComponent(pair[1]);
+      }
+    } catch (e2) {}
+  }
+  if (!slots[0]) slots[0] = OTHELLO_CODE;
+  if (!slots[1]) slots[1] = FLAPPY_CODE;
+
+  codeText = slots[currentSlot];
+  cursorPos = 0;
+}
+
+function showStatus(msg) {
+  var el = document.getElementById('status-msg');
+  if (el) el.innerHTML = msg;
+}
+
+// スロット切替
+function selectSlot(idx) {
+  romajiBuffer = '';
+  saveToStorage();
+  currentSlot = idx;
+  codeText = slots[currentSlot];
+  cursorPos = 0;
+  updateSlotUI();
+  renderCode();
+  saveToStorage();
+  showStatus('Load' + (idx + 1));
+}
+
+function updateSlotUI() {
+  for (var i = 0; i < 3; i++) {
+    var btn = document.getElementById('btn-slot' + i);
+    if (i === currentSlot) {
+      btn.className = 'slot-btn active';
+    } else {
+      btn.className = 'slot-btn';
+    }
+  }
+}
+
+// リセット機能（confirm無しで即座に現在のスロットをサンプルに上書き）
+function resetSlot() {
+  romajiBuffer = '';
+  var defCode = '';
+  if (currentSlot === 0) defCode = OTHELLO_CODE;
+  else if (currentSlot === 1) defCode = FLAPPY_CODE;
+  codeText = defCode;
+  slots[currentSlot] = defCode;
+  cursorPos = 0;
+  saveToStorage();
+  renderCode();
+  showStatus('Reset!');
+}
+
+// モード切替
+function setMode(mode) {
+  currentMode = mode;
+  var topCode = document.getElementById('top-code-view');
+  var frame = document.getElementById('preview-frame');
+  var writeUI = document.getElementById('write-ui');
+  var previewUI = document.getElementById('preview-ui');
+  var btnWrite = document.getElementById('mode-write-btn');
+  var btnPrev = document.getElementById('mode-preview-btn');
+
+  if (mode === 'write') {
+    topCode.style.display = 'block';
+    frame.style.display = 'none';
+    writeUI.style.display = 'block';
+    previewUI.style.display = 'none';
+    btnWrite.className = 'top-btn active';
+    btnPrev.className = 'top-btn';
+    renderCode();
+  } else {
+    topCode.style.display = 'none';
+    frame.style.display = 'block';
+    writeUI.style.display = 'none';
+    previewUI.style.display = 'block';
+    btnWrite.className = 'top-btn';
+    btnPrev.className = 'top-btn active';
+    renderCode();
+  }
+}
+
+// HTMLエスケープ
+function escHtml(ch) {
+  if (ch === '&') return '&amp;';
+  if (ch === '<') return '&lt;';
+  if (ch === '>') return '&gt;';
+  if (ch === '"') return '&quot;';
+  return ch;
+}
+
+// コード描画（スクロール位置とカーソル位置を厳密に維持）
+function renderCode() {
+  var targetId = (currentMode === 'write') ? 'top-code-view' : 'mini-code-view';
+  var container = document.getElementById(targetId);
+  if (!container) return;
+
+  var prevScrollTop = container.scrollTop;
+  var prevScrollLeft = container.scrollLeft;
+
+  if (cursorPos < 0) cursorPos = 0;
+  if (cursorPos > codeText.length) cursorPos = codeText.length;
+
+  var htmlParts = [];
+  var len = codeText.length;
+
+  for (var i = 0; i < len; i++) {
+    var ch = codeText.charAt(i);
+    var isCur = (i === cursorPos);
+    var cls = isCur ? 'ch cur' : 'ch';
+
+    if (ch === '\n') {
+      if (isCur) {
+        htmlParts.push('<span class="ch cur" data-idx="' + i + '"> </span><br>');
+      } else {
+        htmlParts.push('<span class="ch" data-idx="' + i + '"></span><br>');
+      }
+    } else {
+      htmlParts.push('<span class="' + cls + '" data-idx="' + i + '">' + escHtml(ch) + '</span>');
+    }
+  }
+
+  if (cursorPos === len) {
+    htmlParts.push('<span class="ch cur" data-idx="' + len + '"> </span>');
+  } else {
+    htmlParts.push('<span class="ch" data-idx="' + len + '"> </span>');
+  }
+
+  container.innerHTML = htmlParts.join('');
+  container.scrollTop = prevScrollTop;
+  container.scrollLeft = prevScrollLeft;
+}
+
+// タップした場所への直接カーソル移動
+function handleCodeTap(e) {
+  e = e || window.event;
+  var target = e.target || e.srcElement;
+  if (target && target.getAttribute) {
+    var idxStr = target.getAttribute('data-idx');
+    if (idxStr !== null && idxStr !== '') {
+      romajiBuffer = '';
+      cursorPos = parseInt(idxStr, 10);
+      renderCode();
+    }
+  }
+}
+
+// テキスト挿入
+function insertText(str) {
+  var before = codeText.substring(0, cursorPos);
+  var after = codeText.substring(cursorPos);
+  codeText = before + str + after;
+  cursorPos += str.length;
+  saveToStorage();
+  renderCode();
+}
+
+// バックスペース
+function backspaceChar() {
+  if (romajiBuffer.length > 0) {
+    romajiBuffer = romajiBuffer.substring(0, romajiBuffer.length - 1);
+    showStatus(romajiBuffer || 'OK');
+    return;
+  }
+  if (cursorPos > 0) {
+    var before = codeText.substring(0, cursorPos - 1);
+    var after = codeText.substring(cursorPos);
+    codeText = before + after;
+    cursorPos--;
+    saveToStorage();
+    renderCode();
+  }
+}
+
+// カーソル移動（上下左右の行・列計算）
+function moveCursor(dir) {
+  romajiBuffer = '';
+  if (dir === 'left') {
+    if (cursorPos > 0) cursorPos--;
+  } else if (dir === 'right') {
+    if (cursorPos < codeText.length) cursorPos++;
+  } else if (dir === 'up' || dir === 'down') {
+    var lineStart = codeText.lastIndexOf('\n', cursorPos - 1) + 1;
+    var col = cursorPos - lineStart;
+
+    if (dir === 'up') {
+      if (lineStart > 0) {
+        var prevLineEnd = lineStart - 1;
+        var prevLineStart = codeText.lastIndexOf('\n', prevLineEnd - 1) + 1;
+        var prevLineLen = prevLineEnd - prevLineStart;
+        cursorPos = prevLineStart + (col < prevLineLen ? col : prevLineLen);
+      } else {
+        cursorPos = 0;
+      }
+    } else if (dir === 'down') {
+      var nextLineEnd = codeText.indexOf('\n', cursorPos);
+      if (nextLineEnd !== -1) {
+        var nextLineStart = nextLineEnd + 1;
+        var nextNextEnd = codeText.indexOf('\n', nextLineStart);
+        if (nextNextEnd === -1) nextNextEnd = codeText.length;
+        var nextLineLen = nextNextEnd - nextLineStart;
+        cursorPos = nextLineStart + (col < nextLineLen ? col : nextLineLen);
+      } else {
+        cursorPos = codeText.length;
+      }
+    }
+  }
+  renderCode();
+}
+
+// ひらがな→カタカナ変換
+function hiraToKata(str) {
+  var res = '';
+  for (var i = 0; i < str.length; i++) {
+    var c = str.charCodeAt(i);
+    if (c >= 0x3041 && c <= 0x3096) {
+      res += String.fromCharCode(c + 0x60);
+    } else {
+      res += str.charAt(i);
+    }
+  }
+  return res;
+}
+
+// 文字キー入力処理
+function pressCharKey(ch) {
+  if (kbInputMode === 'alpha' || kbInputMode === 'sym') {
+    var out = isShift ? ch.toUpperCase() : ch;
+    insertText(out);
+    if (isShift) {
+      isShift = false;
+      renderKeyboard();
+    }
+    return;
+  }
+
+  var lower = ch.toLowerCase();
+  if (lower === '-') {
+    insertText('ー');
+    return;
+  }
+
+  romajiBuffer += lower;
+
+  if (romajiBuffer.length === 2) {
+    var c1 = romajiBuffer.charAt(0);
+    var c2 = romajiBuffer.charAt(1);
+    if (c1 === c2 && c1 !== 'n' && 'aiueo'.indexOf(c1) === -1) {
+      var sokuon = (kbInputMode === 'kata') ? 'ッ' : 'っ';
+      insertText(sokuon);
+      romajiBuffer = c2;
+    }
+  }
+
+  if (romajiBuffer.length === 2 && romajiBuffer.charAt(0) === 'n') {
+    var second = romajiBuffer.charAt(1);
+    if ('aiueoyn'.indexOf(second) === -1) {
+      var nn = (kbInputMode === 'kata') ? 'ン' : 'ん';
+      insertText(nn);
+      romajiBuffer = second;
+    }
+  }
+
+  if (ROMAJI_MAP[romajiBuffer]) {
+    var kana = ROMAJI_MAP[romajiBuffer];
+    if (kbInputMode === 'kata') kana = hiraToKata(kana);
+    insertText(kana);
+    romajiBuffer = '';
+    showStatus('OK');
+  } else if (romajiBuffer.length >= 3) {
+    romajiBuffer = lower;
+    showStatus(romajiBuffer);
+  } else {
+    showStatus(romajiBuffer);
+  }
+}
+
+// キーボードモード切替
+function cycleInputMode() {
+  romajiBuffer = '';
+  if (kbInputMode === 'alpha') kbInputMode = 'hira';
+  else if (kbInputMode === 'hira') kbInputMode = 'kata';
+  else kbInputMode = 'alpha';
+  showStatus(kbInputMode);
+  renderKeyboard();
+}
+
+function toggleSymMode() {
+  romajiBuffer = '';
+  if (kbInputMode === 'sym') kbInputMode = 'alpha';
+  else kbInputMode = 'sym';
+  renderKeyboard();
+}
+
+function toggleShift() {
+  isShift = !isShift;
+  renderKeyboard();
+}
+
+// ソフトウェアキーボード描画
+function renderKeyboard() {
+  var kb = document.getElementById('keyboard');
+  if (!kb) return;
+
+  var modeLabel = '英字';
+  if (kbInputMode === 'hira') modeLabel = 'かな';
+  if (kbInputMode === 'kata') modeLabel = 'カナ';
+
+  var rows = [];
+
+  if (kbInputMode === 'sym') {
+    rows = [
+      [
+        {l:'1',v:'1'},{l:'2',v:'2'},{l:'3',v:'3'},{l:'4',v:'4'},{l:'5',v:'5'},
+        {l:'6',v:'6'},{l:'7',v:'7'},{l:'8',v:'8'},{l:'9',v:'9'},{l:'0',v:'0'}
+      ],
+      [
+        {l:'<',v:'<'},{l:'>',v:'>'},{l:'/',v:'/'},{l:'=',v:'='},{l:'"',v:'"'},
+        {l:"'",v:"'"},{l:'(',v:'('},{l:')',v:')'},{l:'{',v:'{'},{l:'}',v:'}'}
+      ],
+      [
+        {l:';',v:';'},{l:':',v:':'},{l:'+',v:'+'},{l:'-',v:'-'},{l:'*',v:'*'},
+        {l:'.',v:'.'},{l:',',v:','},{l:'!',v:'!'},{l:'?',v:'?'},{l:'BS',fn:'bs'}
+      ],
+      [
+        {l:'文字',fn:'sym',on:true},{l:'↑',fn:'up'},{l:'↓',fn:'down'},{l:'←',fn:'left'},{l:'→',fn:'right'}
+      ],
+      [
+        {l:'Space',fn:'space'},{l:'改行',fn:'enter'},{l:'実行(プレビュー)',fn:'run'}
+      ]
+    ];
+  } else {
+    var r1 = ['q','w','e','r','t','y','u','i','o','p'];
+    var r2 = ['a','s','d','f','g','h','j','k','l','-'];
+    var r3 = ['z','x','c','v','b','n','m','<','>'];
+
+    var row1 = [], row2 = [], row3 = [];
+    for (var i = 0; i < r1.length; i++) {
+      var c1 = isShift ? r1[i].toUpperCase() : r1[i];
+      row1.push({l:c1, v:r1[i]});
+    }
+    for (var j = 0; j < r2.length; j++) {
+      var c2 = isShift ? r2[j].toUpperCase() : r2[j];
+      row2.push({l:c2, v:r2[j]});
+    }
+    for (var k = 0; k < r3.length; k++) {
+      var c3 = isShift ? r3[k].toUpperCase() : r3[k];
+      row3.push({l:c3, v:r3[k]});
+    }
+    row3.push({l:'BS', fn:'bs'});
+
+    rows = [
+      row1,
+      row2,
+      row3,
+      [
+        {l:modeLabel,fn:'mode'},{l:'Shift',fn:'shift',on:isShift},{l:'記号',fn:'sym'},
+        {l:'↑',fn:'up'},{l:'↓',fn:'down'},{l:'←',fn:'left'},{l:'→',fn:'right'}
+      ],
+      [
+        {l:'Space',fn:'space'},{l:'改行',fn:'enter'},{l:'実行(プレビュー)',fn:'run'}
+      ]
+    ];
+  }
+
+  var html = [];
+  for (var r = 0; r < rows.length; r++) {
+    html.push('<div class="kb-row">');
+    var keys = rows[r];
+    var count = keys.length;
+    for (var c = 0; c < count; c++) {
+      var k = keys[c];
+      var w = 29;
+      if (r === 3 && kbInputMode !== 'sym') {
+        if (c < 3) w = 48; else w = 38;
+      } else if (r === 3 && kbInputMode === 'sym') {
+        if (c === 0) w = 68; else w = 59;
+      } else if (r === 4) {
+        if (c === 0) w = 88;
+        else if (c === 1) w = 88;
+        else w = 132;
+      }
+
+      var cls = 'key';
+      if (k.fn === 'bs') cls += ' key-del';
+      else if (k.fn === 'run') cls += ' key-exec';
+      else if (k.fn) cls += ' key-fn';
+      if (k.on) cls += ' on';
+
+      var action = '';
+      if (k.fn === 'bs') action = 'backspaceChar()';
+      else if (k.fn === 'mode') action = 'cycleInputMode()';
+      else if (k.fn === 'shift') action = 'toggleShift()';
+      else if (k.fn === 'sym') action = 'toggleSymMode()';
+      else if (k.fn === 'up') action = "moveCursor('up')";
+      else if (k.fn === 'down') action = "moveCursor('down')";
+      else if (k.fn === 'left') action = "moveCursor('left')";
+      else if (k.fn === 'right') action = "moveCursor('right')";
+      else if (k.fn === 'space') action = "insertText(' ')";
+      else if (k.fn === 'enter') action = "insertText('\\n')";
+      else if (k.fn === 'run') action = 'runCode()';
+      else {
+        var safeVal = k.v.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        action = "pressCharKey('" + safeVal + "')";
+      }
+
+      html.push('<div class="' + cls + '" style="width:' + w + 'px;" onclick="' + action + '">' + escHtml(k.l) + '</div>');
+    }
+    html.push('</div>');
+  }
+
+  kb.innerHTML = html.join('');
+}
+
+// ES6 -> ES5 簡易トランスパイラ
+function transpileES6toES5(src) {
+  var out = src;
+  out = out.replace(/\b(const|let)\b/g, 'var');
+  out = out.replace(/`([^`]*)`/g, function(match, content) {
+    var parts = content.split(/\$\{([^}]+)\}/g);
+    var res = [];
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2 === 0) {
+        var escaped = parts[i].replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '\\n');
+        res.push("'" + escaped + "'");
+      } else {
+        res.push('(' + parts[i] + ')');
+      }
+    }
+    return res.join(' + ');
+  });
+  out = out.replace(/\(([^()]*)\)\s*=>\s*\{/g, 'function($1) {');
+  out = out.replace(/\b([a-zA-Z_$][0-9a-zA-Z_$]*)\s*=>\s*\{/g, 'function($1) {');
+  out = out.replace(/\(([^()]*)\)\s*=>\s*([^;\n\}]+)/g, 'function($1) { return $2; }');
+  out = out.replace(/\b([a-zA-Z_$][0-9a-zA-Z_$]*)\s*=>\s*([^;\n\}]+)/g, 'function($1) { return $2; }');
+  return out;
+}
+
+// 仮想ゲームパッド入力をiframe内のゲームへ送信
+function sendPadInput(btn) {
+  var keyMap = {
+    'LEFT':  37,
+    'UP':    38,
+    'RIGHT': 39,
+    'DOWN':  40,
+    'A':     90,
+    'B':     88,
+    'X':     65,
+    'Y':     83,
+    'L':     81,
+    'R':     82
+  };
+  var kc = keyMap[btn] || 0;
+  var frame = document.getElementById('preview-frame');
+  if (!frame || !frame.contentWindow) return;
+
+  try {
+    var win = frame.contentWindow;
+    var doc = win.document;
+    var ev = {
+      keyCode: kc,
+      which: kc,
+      key: btn,
+      preventDefault: function() {},
+      stopPropagation: function() {}
+    };
+    if (typeof doc.onkeydown === 'function') {
+      doc.onkeydown(ev);
+    } else if (typeof win.onkeydown === 'function') {
+      win.onkeydown(ev);
+    }
+    if (typeof doc.onkeyup === 'function') {
+      doc.onkeyup(ev);
+    } else if (typeof win.onkeyup === 'function') {
+      win.onkeyup(ev);
+    }
+    win.focus();
+  } catch (e) {}
+}
+
+// コード実行（プレビューモードへ移行してiframeに出力）
+function runCode() {
+  saveToStorage();
+  setMode('preview');
+
+  var compiled = transpileES6toES5(codeText);
+  var frame = document.getElementById('preview-frame');
+  if (!frame) return;
+
+  try {
+    var doc = frame.contentDocument || frame.contentWindow.document;
+    doc.open();
+    doc.write(compiled);
+    doc.close();
+    if (frame.contentWindow) {
+      frame.contentWindow.focus();
+    }
+  } catch (e) {
+    frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(compiled);
+  }
+}
+
+// 3DS物理十字キーでのカーソル移動（書くモード時のみ有効）
+document.onkeydown = function(e) {
+  if (currentMode !== 'write') {
+    return;
+  }
+  e = e || window.event;
+  var kc = e.keyCode;
+  if (kc === 37) {
+    if (e.preventDefault) e.preventDefault();
+    moveCursor('left');
+    return false;
+  } else if (kc === 38) {
+    if (e.preventDefault) e.preventDefault();
+    moveCursor('up');
+    return false;
+  } else if (kc === 39) {
+    if (e.preventDefault) e.preventDefault();
+    moveCursor('right');
+    return false;
+  } else if (kc === 40) {
+    if (e.preventDefault) e.preventDefault();
+    moveCursor('down');
+    return false;
+  }
+};
+
+// 初期化処理
+window.onload = function() {
+  loadFromStorage();
+  updateSlotUI();
+  renderKeyboard();
+  setMode('write');
+};
+</script>
+</body>
+</html>
